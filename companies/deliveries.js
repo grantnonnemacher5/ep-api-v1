@@ -14,7 +14,7 @@ const {getRunMonthDate, formatMonthYear } = require("../helpers/dateHelpers")
 
 const {getMostRecentBillWithPortfolioJS} = require("./delivery-builders")
 
-const {getOsfTable1JS, getOsfTable2JS, getOsfTable3JS, getOsfTable4JS} = require("./osf-helpers")
+const {getOsfTable1JS, getOsfTable2JS, getOsfTable3JS, getOsfTable4JS, getOsfTable5JS} = require("./osf-helpers")
 
 module.exports = {
   246: [//ryan companies 
@@ -1041,6 +1041,11 @@ module.exports = {
     name: "Notes",
     sheetId: "1tTY_XruEvUKR1fYWShZcd3p8GJb1wQo4oBTuXF8R_6E",
     cb: _ => getOsfTable4JS([11574])
+  },
+  {
+    name: "Monthly - Facilities",
+    sheetId: "1tTY_XruEvUKR1fYWShZcd3p8GJb1wQo4oBTuXF8R_6E",
+    cb: _ => getOsfTable5JS([11574])
   }
 ],
 2866: [ // Forefront

@@ -353,9 +353,65 @@ const getOsfTable4JS = async (propertyGroupIds) => {
   })
 }
 
+const getOsfTable5JS = async (propertyGroupIds) => `
+SELECT
+  p.name                                                                AS 'Facility Name',
+  a.city                                                                AS 'City',
+  MONTH(mcd.effective_month)                                            AS 'Month',
+  YEAR(mcd.effective_month)                                             AS 'Year',
+  /* ---------- Usage ---------- */
+  ROUND(IFNULL(SUM(CASE WHEN um.energy_type_id = 1  THEN mcd.distribution_kbtus END), 0) / 3.412, 3)
+                                                                        AS 'kWh (Regular)',
+  ROUND(IFNULL(SUM(CASE WHEN um.energy_type_id = 24 THEN mcd.distribution_kbtus END), 0) / 3.412, 3)
+                                                                        AS 'kWh (Solar)',
+  ROUND(IFNULL(SUM(CASE WHEN um.energy_type_id = 2  THEN mcd.distribution_kbtus END), 0) / 100, 3)
+                                                                        AS 'Therms (Gas Usage)',
+  /* ---------- Cost ---------- */
+  ROUND(IFNULL(SUM(CASE WHEN um.energy_type_id = 1  THEN mcd.total_cost END), 0), 2)
+                                                                        AS 'Electricity Cost Total (Regular, $)',
+  -- Credits: negative solar charges, reported as a positive number.
+  -- Alternative if credits live in their own column:
+  --   ROUND(IFNULL(SUM(CASE WHEN um.energy_type_id = 24 THEN mcd.other_applied_cost END), 0), 2)
+  ROUND(IFNULL(-SUM(CASE WHEN um.energy_type_id = 24 AND mcd.total_cost < 0 THEN mcd.total_cost END), 0), 2)
+                                                                        AS 'Community Solar Credits ($)',
+  --   ROUND(IFNULL(SUM(CASE WHEN um.energy_type_id = 24 THEN mcd.usage_cost END), 0), 2)
+  ROUND(IFNULL(SUM(CASE WHEN um.energy_type_id = 24 AND mcd.total_cost > 0 THEN mcd.total_cost END), 0), 2)
+                                                                        AS 'Community Solar Cost ($)',
+  ROUND(IFNULL(SUM(CASE WHEN um.energy_type_id = 2  THEN mcd.total_cost END), 0), 2)
+                                                                        AS 'Gas Cost ($)',
+  ROUND(IFNULL(SUM(CASE WHEN um.energy_type_id IN (8, 9, 10) THEN mcd.gallons END), 0), 3)
+                                                                        AS 'Water and Sewer (gal)',
+  ROUND(IFNULL(SUM(CASE WHEN um.energy_type_id IN (8, 9, 10) THEN mcd.total_cost END), 0), 2)
+                                                                        AS 'Water & Sewer Cost ($)',
+  (SELECT ROUND(IFNULL(MAX(hdd.hdd), 0), 1)
+     FROM monthly_degree_days hdd
+    WHERE hdd.month              = mcd.effective_month
+      AND hdd.weather_station_id = p.weather_station_id
+      AND hdd.balance_point      = p.heating_balance_point)             AS 'HDD',
+  (SELECT ROUND(IFNULL(MAX(cdd.cdd), 0), 1)
+     FROM monthly_degree_days cdd
+    WHERE cdd.month              = mcd.effective_month
+      AND cdd.weather_station_id = p.weather_station_id
+      AND cdd.balance_point      = p.cooling_balance_point)             AS 'CDD'
+
+FROM properties p
+JOIN utility_meters um ON p.id = um.property_id
+JOIN utility_account_meters uam ON um.id = uam.utility_meter_id
+JOIN monthly_consumption_details mcd ON mcd.utility_account_meter_id = uam.id
+JOIN addresses a ON a.addressable_id = p.id AND a.addressable_type = 'Property'
+JOIN properties_property_groups ppg ON ppg.property_id = p.id
+WHERE ppg.property_group_id IN (11574)
+AND um.energy_type_id IN (1, 2, 8, 9, 10, 24)
+AND mcd.estimated = FALSE
+
+GROUP BY p.id, mcd.effective_month
+ORDER BY p.name, mcd.effective_month
+`
+
 module.exports = {
   getOsfTable1JS,
   getOsfTable2JS,
   getOsfTable3JS,
-  getOsfTable4JS
+  getOsfTable4JS,
+  getOsfTable5JS
 }
